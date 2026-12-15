@@ -51,19 +51,14 @@ shortcuts sign --mode anyone \
   --output ./mini-vpn-webhook-signed.shortcut
 ```
 
-把这个空模板导入个人设备后，再在 iPhone 的 Shortcuts 编辑器里将第一项 **Text**
-动作中的占位符替换为本人 mini 的 token。替换后的快捷指令只留在个人设备和受控的
-tailnet 中，禁止提交、签名后再分发或发给同事。每位同事都应使用自己的 mini、token
-和 Authenticator 标签生成并导入一份模板。若组织的签名工具或 MDM 有不同的参数，以
-组织流程为准，并在签名前检查文件中仍只有占位符。
+每位用户都应使用自己的 Mac、Webhook 令牌和 Authenticator 标签。若组织的签名工具或 MDM 有不同的参数，以组织流程为准。签名前确认令牌字段仍是占位符。
 
 ## 导入并设置 token
 
 把签名后的 mini-vpn-webhook-signed.shortcut 文件通过 AirDrop、iCloud Drive 或本地文件共享到 iPhone，点按文件后选择在
 Shortcuts 中打开。导入后在快捷指令编辑器中找到最上面的 **Text** 动作，把
 `__SET_WEBHOOK_TOKEN__` 替换成 mini 上生成的 Bearer token。这个 token 只应保存在
-个人设备和受控的 tailnet 中，不要把修改后的 `.shortcut` 文件提交到 GitHub 或发给
-同事。
+个人设备和受控的 tailnet 中。填入令牌后，请勿将快捷指令提交到 GitHub 或分享给其他用户。
 
 本人在可信 Mac 终端运行 `tr -d '\r\n' < ~/.config/mini-vpn-kit/token | pbcopy`，使用本人设备的通用剪贴板粘贴到首个文本动作，仅填令牌本身，不加 Bearer 前缀。随后运行 `pbcopy < /dev/null`，注意清理剪贴板历史。运行前确认手机的 Tailscale 已连接。运行流程如下。
 
