@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import errno
 import fcntl
 import getpass
@@ -156,6 +157,12 @@ def parse_env_file(path: Path) -> Dict[str, str]:
 
 
 def load_config(env_file: Path = DEFAULT_ENV_FILE) -> dict:
+    parent = env_file.parent.lstat()
+    info = env_file.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid()
+            or parent.st_mode & 0o077 or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600):
+        raise CliError("unsafe_env", "Use an owner-only directory and a regular 0600 VPN file.")
     file_values = parse_env_file(env_file)
 
     def setting(name: str, default: str = "") -> str:
@@ -168,6 +175,13 @@ def load_config(env_file: Path = DEFAULT_ENV_FILE) -> dict:
         ).split(",")
         if value.strip()
     ]
+    try:
+        if not gateways:
+            raise ValueError
+        for address in gateways:
+            ipaddress.IPv4Address(address)
+    except ValueError as exc:
+        raise CliError("invalid_env", "Configure the VPN gateway IPv4 addresses.") from exc
     probe_port_text = setting("ENDPOINT_VPN_PROBE_PORT", "443") or "443"
     try:
         probe_port = int(probe_port_text)
@@ -533,8 +547,8 @@ def gateway_routes(config: dict) -> List[dict]:
 def read_log_tail(path: Path, max_lines: int = 160) -> List[str]:
     if not path.is_file():
         return []
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    return lines[-max_lines:]
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        return list(deque(handle, maxlen=max_lines))
 
 
 def log_offset(path: Path) -> int:
@@ -594,7 +608,7 @@ def classify_log(lines: Sequence[str]) -> dict:
     for line in reversed(lines):
         for code, pattern, message in rules:
             if pattern.search(line):
-                return {"code": code, "message": message, "evidence": line}
+                return {"code": code, "message": message}
     return {"code": "unknown", "message": "No recognized result in recent logs."}
 
 
@@ -753,7 +767,6 @@ def _connect_unlocked(
     progress: Optional[Callable[[str], None]] = None,
     on_started: Optional[Callable[[], None]] = None,
     recover_connecting: bool = True,
-    cleanup_on_error: bool = True,
     total_deadline: Optional[float] = None,
 ) -> dict:
     routes = gateway_routes(config)
@@ -837,6 +850,8 @@ def _connect_unlocked(
             "would_recover_from_connecting": state in CONNECTING_STATES,
             "warning": "The live command would expose the password in process arguments throughout authentication.",
         }
+    if (selected.get("status") or "").lower() not in {"idle", "disconnected"}:
+        raise CliError("status_unavailable", "VPN is not in a recognized disconnected state.")
     starting_log_offset = log_offset(config["helpdesk_log"])
     attempt_did_start = False
     interaction_timeout = timeout
@@ -887,8 +902,7 @@ def _connect_unlocked(
             if ((status.get("selected") or {}).get("status") or "").lower() not in CONNECTED_STATES:
                 raise CliError("connection_incomplete", "VPN status has not confirmed connection.", {"status": status})
     except CliError:
-        if cleanup_on_error:
-            _cleanup_failed_connecting(config, attempt_did_start)
+        _cleanup_failed_connecting(config, attempt_did_start)
         raise
     return {
         "result": "connected",
@@ -908,7 +922,6 @@ def connect(
     progress: Optional[Callable[[str], None]] = None,
     on_started: Optional[Callable[[], None]] = None,
     recover_connecting: bool = True,
-    cleanup_on_error: bool = True,
     total_deadline: Optional[float] = None,
     lock_held: bool = False,
 ) -> dict:
@@ -921,13 +934,8 @@ def connect(
             progress=progress,
             on_started=on_started,
             recover_connecting=recover_connecting,
-            cleanup_on_error=cleanup_on_error,
             total_deadline=total_deadline,
         )
-
-
-def connect_interactive(config: dict, timeout: int, dry_run: bool) -> dict:
-    return connect(config, timeout, dry_run)
 
 
 def disconnect(config: dict) -> dict:
@@ -1032,10 +1040,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             data = trac_status(config)
         elif command == "diagnose":
             data = diagnose(config)
-        elif command == "connect":
+        elif command in {"connect", "connect-interactive"}:
             data = connect(config, max(args.timeout, 1), args.dry_run)
-        elif command == "connect-interactive":
-            data = connect_interactive(config, max(args.timeout, 1), args.dry_run)
         elif command == "disconnect":
             data = disconnect(config)
         elif command == "wait":

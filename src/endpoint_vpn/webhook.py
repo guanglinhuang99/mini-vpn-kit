@@ -680,7 +680,6 @@ class WebhookManager:
                             progress=lambda message: self._progress(job, message),
                             on_started=lambda: self._mark_attempt_started(job),
                             recover_connecting=True,
-                            cleanup_on_error=True,
                             total_deadline=attempt_deadline,
                             lock_held=True,
                         )

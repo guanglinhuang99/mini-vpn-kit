@@ -270,7 +270,9 @@ def build(
         act("setvariable", WFVariableName="LastMiniVPNPhase", WFInput=attachment(phase))
         branch(same)
 
-    token = act("gettext", WFTextActionText=text_value(token_placeholder))
+    raw_token = act("gettext", WFTextActionText=text_value(token_placeholder))
+    token = act("text.replace", WFInput=text_value(ref(raw_token)),
+                WFReplaceTextRegularExpression=True, WFReplaceTextFind=r"\s+")
     act(
         "comment",
         WFCommentActionText=(
@@ -420,7 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         output = output.with_suffix(".shortcut")
     output.parent.mkdir(parents=True, exist_ok=True)
     os.umask(0o077)
-    output.write_bytes(plistlib.dumps(workflow, fmt=plistlib.FMT_BINARY, sort_keys=False))
+    with output.open("xb") as out:
+        plistlib.dump(workflow, out, fmt=plistlib.FMT_BINARY, sort_keys=False)
     print(f"wrote {output} ({len(workflow['WFWorkflowActions'])} actions)")
     print("Replace the token placeholder in the first Text action before using it.")
     return 0

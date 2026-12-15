@@ -65,7 +65,7 @@ Shortcuts 中打开。导入后在快捷指令编辑器中找到最上面的 **T
 个人设备和受控的 tailnet 中，不要把修改后的 `.shortcut` 文件提交到 GitHub 或发给
 同事。
 
-本人在可信 Mac 终端运行 `pbcopy < ~/.config/mini-vpn-kit/token`，使用本人设备的通用剪贴板粘贴到首个文本动作，仅填令牌本身，不加 Bearer 前缀。随后运行 `pbcopy < /dev/null`，注意清理剪贴板历史。运行前确认手机的 Tailscale 已连接。运行流程如下。
+本人在可信 Mac 终端运行 `tr -d '\r\n' < ~/.config/mini-vpn-kit/token | pbcopy`，使用本人设备的通用剪贴板粘贴到首个文本动作，仅填令牌本身，不加 Bearer 前缀。随后运行 `pbcopy < /dev/null`，注意清理剪贴板历史。运行前确认手机的 Tailscale 已连接。运行流程如下。
 
 1. 创建一个连接任务并显示进度。
 2. 如果服务端进入 `waiting_otp`，打开 Authenticator。Face ID、设备解锁和任何需要
