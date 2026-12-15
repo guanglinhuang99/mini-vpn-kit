@@ -1,0 +1,26 @@
+{
+  "log": {"disabled": true},
+  "inbounds": [{
+    "type": "socks", "tag": "socks-in",
+    "listen": "100.64.0.1", "listen_port": 1088,
+    "users": [{"username": "vpn-client", "password": "__REPLACE_LOCALLY__"}]
+  }],
+  "outbounds": [{"type": "direct", "tag": "direct"}],
+  "route": {
+    "rules": [
+      {
+        "inbound": ["socks-in"], "source_ip_cidr": ["100.64.0.10/32"],
+        "auth_user": ["vpn-client"], "network": "tcp",
+        "domain": ["portal.example.invalid"], "port": [443],
+        "action": "route", "outbound": "direct", "override_address": "192.168.42.10"
+      },
+      {
+        "inbound": ["socks-in"], "source_ip_cidr": ["100.64.0.10/32"],
+        "auth_user": ["vpn-client"], "network": "tcp",
+        "ip_cidr": ["192.168.42.10/32"], "port": [443],
+        "action": "route", "outbound": "direct"
+      },
+      {"action": "reject"}
+    ]
+  }
+}
